@@ -12,11 +12,16 @@ namespace StoreFlow.Application.Sales;
 /// <param name="From">The first business date to show.</param>
 /// <param name="To">The last business date to show.</param>
 /// <param name="CashierId">The cashier to show, or null for everybody.</param>
+/// <param name="Limit">
+/// The most documents to read, newest first, or null for all of them. The database picks the
+/// newest, so a shop with years of history does not read the whole register to show the top of it.
+/// </param>
 public sealed record SalesFilter(
     string Search,
     DateOnly? From = null,
     DateOnly? To = null,
-    int? CashierId = null);
+    int? CashierId = null,
+    int? Limit = null);
 
 /// <summary>Lists the sales documents the filter matches, newest first.</summary>
 /// <param name="Filter">The filter to apply.</param>

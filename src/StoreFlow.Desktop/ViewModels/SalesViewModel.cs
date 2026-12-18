@@ -30,6 +30,12 @@ public sealed partial class SalesViewModel : ObservableObject
     private readonly IStrings _strings;
     private readonly LanguageService _languageService;
 
+    /// <summary>
+    /// The most documents the register draws at once. A shop that has sold for years has far more
+    /// than anybody reads in one screen; the date and search filters reach the rest.
+    /// </summary>
+    public const int MaxDocuments = 500;
+
     private CancellationTokenSource? _refreshCancellation;
 
     /// <summary>
@@ -346,7 +352,8 @@ public sealed partial class SalesViewModel : ObservableObject
                     SearchText,
                     InventoryInput.TryReadDate(FromDateText, out DateOnly from) ? from : null,
                     InventoryInput.TryReadDate(ToDateText, out DateOnly to) ? to : null,
-                    CashierId == 0 ? null : CashierId)),
+                    CashierId == 0 ? null : CashierId,
+                    MaxDocuments + 1)),
                 cancellationToken);
 
             if (rows.IsFailure)
@@ -361,7 +368,11 @@ public sealed partial class SalesViewModel : ObservableObject
 
             Documents.Clear();
 
-            foreach (SalesRegisterRow row in rows.Value)
+            // One more than the screen shows was asked for, and that one is how the screen knows
+            // the register goes further back than it has drawn.
+            bool isCut = rows.Value.Count > MaxDocuments;
+
+            foreach (SalesRegisterRow row in rows.Value.Take(MaxDocuments))
             {
                 Documents.Add(row);
             }
@@ -371,7 +382,9 @@ public sealed partial class SalesViewModel : ObservableObject
             SelectedDocument = Documents.FirstOrDefault(row => row.Id == selectedId && row.Kind == selectedKind)
                 ?? Documents.FirstOrDefault();
 
-            StatusMessage = string.Empty;
+            StatusMessage = isCut
+                ? _strings.Format(StringKeys.SalesShowingNewest, MaxDocuments)
+                : string.Empty;
         }
         finally
         {

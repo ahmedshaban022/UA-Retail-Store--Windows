@@ -470,6 +470,40 @@ public sealed class SalesTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_limited_register_reads_only_the_newest_documents_and_still_knows_what_came_back()
+    {
+        int productId = await CreateProductAsync("LIM-001", 100m);
+        await PostPurchaseAsync(productId, 50m, 50m);
+
+        await PostSaleAsync(productId, 1m, 100m);
+        await PostSaleAsync(productId, 1m, 100m);
+        int newest = await PostSaleAsync(productId, 3m, 100m);
+        await PostReturnAsync(newest, [new ReturnLineInput(await LineId(newest), 1m, true)]);
+
+        var handler = new ListSalesRegisterQueryHandler(_fixture.Factory, _authorization);
+
+        Result<IReadOnlyList<SalesRegisterRow>> everything = await handler.HandleAsync(
+            new ListSalesRegisterQuery(new SalesFilter(string.Empty)), CancellationToken.None);
+        everything.Value.Count.ShouldBe(4);
+
+        Result<IReadOnlyList<SalesRegisterRow>> newestOne = await handler.HandleAsync(
+            new ListSalesRegisterQuery(new SalesFilter(string.Empty, Limit: 1)), CancellationToken.None);
+
+        newestOne.IsFailure.ShouldBeFalse(newestOne.Error.Message);
+        newestOne.Value.Count.ShouldBe(1);
+        newestOne.Value[0].Number.ShouldBe("INV-2026-0003");
+
+        // The refund is read for the invoice that was kept, not lost with the rows that were cut.
+        newestOne.Value[0].ReturnedAmount.ShouldBe(new Money(100m));
+
+        Result<IReadOnlyList<SalesRegisterRow>> newestThree = await handler.HandleAsync(
+            new ListSalesRegisterQuery(new SalesFilter(string.Empty, Limit: 3)), CancellationToken.None);
+
+        newestThree.Value.Count.ShouldBe(3);
+        newestThree.Value.Select(row => row.Number).ShouldContain("INV-2026-0003");
+    }
+
+    [Fact]
     public async Task The_detail_of_an_invoice_shows_what_has_been_given_back()
     {
         int productId = await CreateProductAsync("DET-001", 100m);

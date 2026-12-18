@@ -1527,6 +1527,9 @@
     <value>المبيعات</value>
   </data>
 
+  <data name="Sales.ShowingNewest" xml:space="preserve">
+    <value>يعرض أحدث {0} مستند. حدّد التواريخ أو ابحث لرؤية المستندات الأقدم.</value>
+  </data>
   <data name="Sales.Search" xml:space="preserve">
     <value>ابحث برقم المستند أو الكاشير</value>
   </data>

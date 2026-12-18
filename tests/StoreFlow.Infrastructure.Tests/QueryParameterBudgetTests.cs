@@ -80,6 +80,20 @@ public sealed class QueryParameterBudgetTests : IAsyncLifetime
         _fixture.LargestParameterCount.ShouldBeLessThanOrEqualTo(Budget);
     }
 
+    /// <summary>A limited register names the refunds it needs without a parameter for each invoice.</summary>
+    [Fact]
+    public async Task The_limited_sales_register_keeps_its_parameter_count_bounded()
+    {
+        var handler = new ListSalesRegisterQueryHandler(_fixture.Factory, new AllowAllAuthorization());
+        var result = await handler.HandleAsync(
+            new ListSalesRegisterQuery(new SalesFilter(string.Empty, Limit: 100)),
+            CancellationToken.None);
+        result.IsFailure.ShouldBeFalse();
+        result.Value.Count.ShouldBe(100);
+        Console.WriteLine($"Largest command parameter count: {_fixture.LargestParameterCount}");
+        _fixture.LargestParameterCount.ShouldBeLessThanOrEqualTo(Budget);
+    }
+
     /// <summary>The product report reads every line without a parameter for each invoice.</summary>
     [Fact]
     public async Task The_sales_by_product_report_keeps_its_parameter_count_bounded()

@@ -51,7 +51,21 @@ public sealed class ListSalesRegisterQueryHandler(
                 || invoice.Number.Contains(search)
                 || invoice.User!.DisplayName.Contains(search));
 
-        List<InvoiceRow> invoices = await filteredInvoices
+        int? limit = query.Filter.Limit is > 0 ? query.Filter.Limit : null;
+
+        // With a limit, the database picks the newest documents of each kind. The newest N of the
+        // two kinds together are always among the newest N of each, so nothing is lost by cutting
+        // both before they are merged. SQLite cannot order by a DateTimeOffset, so within a
+        // business date the id stands for the time of posting: a document is numbered as it is
+        // posted. The merge below, in memory, orders the two kinds by the time itself.
+        IQueryable<SalesInvoice> invoiceSource = limit is int invoiceLimit
+            ? filteredInvoices
+                .OrderByDescending(invoice => invoice.BusinessDate)
+                .ThenByDescending(invoice => invoice.Id)
+                .Take(invoiceLimit)
+            : filteredInvoices;
+
+        List<InvoiceRow> invoices = await invoiceSource
             .Select(invoice => new InvoiceRow
             {
                 Id = invoice.Id,
@@ -67,7 +81,7 @@ public sealed class ListSalesRegisterQueryHandler(
             })
             .ToListAsync(cancellationToken);
 
-        List<ReturnRow> returns = await context.SalesReturns
+        IQueryable<SalesReturn> filteredReturns = context.SalesReturns
             .AsNoTracking()
             .Where(salesReturn => query.Filter.From == null || salesReturn.BusinessDate >= query.Filter.From)
             .Where(salesReturn => query.Filter.To == null || salesReturn.BusinessDate <= query.Filter.To)
@@ -75,7 +89,16 @@ public sealed class ListSalesRegisterQueryHandler(
             .Where(salesReturn => search.Length == 0
                 || salesReturn.Number.Contains(search)
                 || salesReturn.User!.DisplayName.Contains(search)
-                || salesReturn.OriginalInvoice!.Number.Contains(search))
+                || salesReturn.OriginalInvoice!.Number.Contains(search));
+
+        IQueryable<SalesReturn> returnSource = limit is int returnLimit
+            ? filteredReturns
+                .OrderByDescending(salesReturn => salesReturn.BusinessDate)
+                .ThenByDescending(salesReturn => salesReturn.Id)
+                .Take(returnLimit)
+            : filteredReturns;
+
+        List<ReturnRow> returns = await returnSource
             .Select(salesReturn => new ReturnRow
             {
                 Id = salesReturn.Id,
@@ -96,9 +119,14 @@ public sealed class ListSalesRegisterQueryHandler(
 
         if (invoices.Count > 0)
         {
+            // Only the invoices that were read need their refunds. They are named by the same
+            // query that read them, not by a list of ids: a list becomes one SQL parameter for
+            // every invoice (the parameter budget test is there to catch exactly that).
             List<RefundedRow> refundedRows = await context.SalesReturns
                 .AsNoTracking()
-                .Where(salesReturn => filteredInvoices.Any(invoice => invoice.Id == salesReturn.OriginalInvoiceId))
+                .Where(salesReturn => invoiceSource
+                    .Select(invoice => invoice.Id)
+                    .Contains(salesReturn.OriginalInvoiceId))
                 .Select(salesReturn => new RefundedRow
                 {
                     OriginalInvoiceId = salesReturn.OriginalInvoiceId,
@@ -156,10 +184,11 @@ public sealed class ListSalesRegisterQueryHandler(
                 salesReturn.OriginalInvoiceNumber));
         }
 
-        List<SalesRegisterRow> ordered = rows
+        IEnumerable<SalesRegisterRow> newestFirst = rows
             .OrderByDescending(row => row.BusinessDate)
-            .ThenByDescending(row => row.PostedUtc)
-            .ToList();
+            .ThenByDescending(row => row.PostedUtc);
+
+        List<SalesRegisterRow> ordered = (limit is int cap ? newestFirst.Take(cap) : newestFirst).ToList();
 
         return Result<IReadOnlyList<SalesRegisterRow>>.Success(ordered);
     }

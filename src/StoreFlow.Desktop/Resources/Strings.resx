@@ -1527,6 +1527,9 @@
     <value>Sales</value>
   </data>
 
+  <data name="Sales.ShowingNewest" xml:space="preserve">
+    <value>Showing the newest {0} documents. Narrow the dates or search to see older ones.</value>
+  </data>
   <data name="Sales.Search" xml:space="preserve">
     <value>Search by number or cashier</value>
   </data>

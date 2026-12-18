@@ -458,6 +458,9 @@ public static class StringKeys
     // The sales register and the returns.
     public const string SalesTitle = "Sales.Title";
     public const string SalesSearch = "Sales.Search";
+
+    /// <summary>The note shown when the register has more documents than it draws.</summary>
+    public const string SalesShowingNewest = "Sales.ShowingNewest";
     public const string SalesFrom = "Sales.From";
     public const string SalesTo = "Sales.To";
     public const string SalesCashier = "Sales.Cashier";
