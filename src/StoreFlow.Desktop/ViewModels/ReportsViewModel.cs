@@ -4,6 +4,7 @@ using System.Reflection;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using StoreFlow.Application.Abstractions;
+using StoreFlow.Application.Authorization;
 using StoreFlow.Application.Catalog;
 using StoreFlow.Application.Common;
 using StoreFlow.Application.Reporting;
@@ -65,7 +66,7 @@ public sealed partial class ReportsViewModel : ObservableObject
     private readonly IQueryHandler<ListAuditEntriesQuery, Result<IReadOnlyList<AuditEntryView>>> _auditQuery;
     private readonly IQueryHandler<ListSalesCashiersQuery, Result<IReadOnlyList<SalesCashierOption>>> _cashiersQuery;
     private readonly ICommandHandler<RecordDrawerCashCommand, Result> _recordDrawerCash;
-    private readonly IExportService _exportService;
+    private readonly ICommandHandler<ExportReportCommand, Result> _exportReport;
     private readonly IStrings _strings;
     private readonly LanguageService _languageService;
 
@@ -103,7 +104,7 @@ public sealed partial class ReportsViewModel : ObservableObject
     /// <param name="auditQuery">Reads the audit trail, which is one of the reports.</param>
     /// <param name="cashiersQuery">Reads the cashiers, for the filter and for the drawer count.</param>
     /// <param name="recordDrawerCash">Records what was counted in the drawer.</param>
-    /// <param name="exportService">Writes the exported file.</param>
+    /// <param name="exportReport">Writes the exported file.</param>
     /// <param name="strings">The application's strings.</param>
     /// <param name="languageService">The application's language.</param>
     public ReportsViewModel(
@@ -111,7 +112,7 @@ public sealed partial class ReportsViewModel : ObservableObject
         IQueryHandler<ListAuditEntriesQuery, Result<IReadOnlyList<AuditEntryView>>> auditQuery,
         IQueryHandler<ListSalesCashiersQuery, Result<IReadOnlyList<SalesCashierOption>>> cashiersQuery,
         ICommandHandler<RecordDrawerCashCommand, Result> recordDrawerCash,
-        IExportService exportService,
+        ICommandHandler<ExportReportCommand, Result> exportReport,
         IStrings strings,
         LanguageService languageService)
     {
@@ -119,7 +120,7 @@ public sealed partial class ReportsViewModel : ObservableObject
         _auditQuery = auditQuery;
         _cashiersQuery = cashiersQuery;
         _recordDrawerCash = recordDrawerCash;
-        _exportService = exportService;
+        _exportReport = exportReport;
         _strings = strings;
         _languageService = languageService;
 
@@ -226,6 +227,12 @@ public sealed partial class ReportsViewModel : ObservableObject
 
             StatusMessage = _truncatedNote;
         }
+        catch (PermissionDeniedException denied)
+        {
+            // The rows of an earlier run may have been read by somebody who was allowed to.
+            SetRows(Array.Empty<object>(), []);
+            StatusMessage = denied.Message;
+        }
         finally
         {
             IsBusy = false;
@@ -271,11 +278,19 @@ public sealed partial class ReportsViewModel : ObservableObject
             && SelectedKind is ReportKindOption { Kind: ReportKind.StockMovements }
             && _lastFilter is not null)
         {
-            StockMovementsReport full = await _reader.ReadStockMovementsAsync(
-                _lastFilter with { RowLimit = null },
-                cancellationToken);
+            try
+            {
+                StockMovementsReport full = await _reader.ReadStockMovementsAsync(
+                    _lastFilter with { RowLimit = null },
+                    cancellationToken);
 
-            source = full.Rows.Cast<object>().ToList();
+                source = full.Rows.Cast<object>().ToList();
+            }
+            catch (PermissionDeniedException denied)
+            {
+                StatusMessage = denied.Message;
+                return;
+            }
         }
 
         var rows = new List<IReadOnlyList<object?>>(source.Count);
@@ -294,7 +309,9 @@ public sealed partial class ReportsViewModel : ObservableObject
 
         var table = new ExportTable(columns, rows);
 
-        Result written = await _exportService.WriteCsvAsync(dialog.FileName, table, cancellationToken);
+        Result written = await _exportReport.HandleAsync(
+            new ExportReportCommand(dialog.FileName, table),
+            cancellationToken);
 
         StatusMessage = written.IsFailure
             ? written.Error.Message
@@ -442,7 +459,10 @@ public sealed partial class ReportsViewModel : ObservableObject
 
         if (recorded.IsSuccess && SelectedKind?.Kind == ReportKind.CashierShift)
         {
+            // Running the report again writes its own status, so the answer to the count is kept.
+            string answer = StatusMessage;
             await RunAsync(cancellationToken);
+            StatusMessage = answer;
         }
     }
 

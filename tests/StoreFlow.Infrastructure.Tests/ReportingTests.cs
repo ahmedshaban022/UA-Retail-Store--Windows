@@ -451,7 +451,7 @@ public sealed class ReportingTests : IAsyncLifetime
 
         DailySalesRow row = rows.Single(candidate => candidate.Date == day);
 
-        DashboardSnapshot snapshot = await new EfDashboardReader(_fixture.Factory, Reader())
+        DashboardSnapshot snapshot = await new EfDashboardReader(_fixture.Factory, Reader(), _authorization)
             .GetAsync(day);
 
         snapshot.NetSales.ShouldBe(row.NetSales);

@@ -178,7 +178,13 @@ public static class ServiceRegistration
 
         // The reports. Every figure is worked out by the report rules, so the money can be checked
         // by hand against the documents it came from (PRD §5.8).
-        services.AddSingleton<IReportReader, EfReportReader>();
+        // The screens are given the guarded reader. The dashboard is given the reader itself and
+        // checks its own permission.
+        services.AddSingleton<EfReportReader>();
+        services.AddSingleton<IReportReader>(provider => new AuthorizedReportReader(
+            provider.GetRequiredService<EfReportReader>(),
+            provider.GetRequiredService<IAuthorizationService>()));
+        services.AddSingleton<ICommandHandler<ExportReportCommand, Result>, ExportReportCommandHandler>();
         services.AddSingleton<ICommandHandler<RecordDrawerCashCommand, Result>, RecordDrawerCashCommandHandler>();
 
         // The approvals. A discount over the shop's limit is held for a manager and no invoice is

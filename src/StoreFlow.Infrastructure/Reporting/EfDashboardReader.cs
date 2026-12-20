@@ -1,5 +1,8 @@
 using Microsoft.EntityFrameworkCore;
+using StoreFlow.Application.Authorization;
+using StoreFlow.Application.Common;
 using StoreFlow.Application.Reporting;
+using StoreFlow.Domain.Authorization;
 using StoreFlow.Domain.Money;
 using StoreFlow.Infrastructure.Persistence;
 
@@ -12,14 +15,24 @@ namespace StoreFlow.Infrastructure.Reporting;
 /// <para>The money on the dashboard is read through the report reader, so the dashboard and the
 /// daily sales report cannot tell the owner two different stories about the same day. Two screens
 /// that disagree about the day's takings are worse than one screen.</para>
+/// <para>It takes the reader itself and not the guarded one, and asks for
+/// <see cref="Permission.DashboardView"/>: a cashier sees the dashboard and runs no report.</para>
 /// </remarks>
 public sealed class EfDashboardReader(
     IDbContextFactory<StoreFlowDbContext> contextFactory,
-    IReportReader reportReader) : IDashboardReader
+    EfReportReader reportReader,
+    IAuthorizationService authorization) : IDashboardReader
 {
     /// <inheritdoc />
     public async Task<DashboardSnapshot> GetAsync(DateOnly date, CancellationToken cancellationToken = default)
     {
+        Result permitted = await authorization.RequireAsync(Permission.DashboardView, cancellationToken);
+
+        if (permitted.IsFailure)
+        {
+            throw new PermissionDeniedException(permitted.Error);
+        }
+
         await using StoreFlowDbContext context = await contextFactory.CreateDbContextAsync(cancellationToken);
 
         ReportFilter filter = new() { From = date, To = date };
