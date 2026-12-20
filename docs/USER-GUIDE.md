@@ -70,9 +70,10 @@ After the third step the application opens on the sign-in screen.
 
 ## 3. Signing in
 
-Type the username and the password. After a few minutes of no typing the program locks itself,
-and you sign in again. That is deliberate: a locked till cannot be used by whoever walked past
-it.
+Type the username and the password.
+
+The program does **not** lock itself when it is left alone. Press **Sign out** before you walk
+away from the till: the program closes, and whoever opens it again has to sign in.
 
 ## 4. The screens
 
@@ -80,7 +81,8 @@ The left-hand menu is the whole application.
 
 ### Dashboard
 
-Today's takings: net sales, gross profit, the number of invoices, and the cash in the drawer.
+Today's takings: net sales, gross profit, returns and the number of invoices, with the products
+running low and the value of the stock.
 There is a **Refresh** button — press it after a busy morning rather than expecting it to update
 by itself.
 
@@ -158,6 +160,10 @@ Daily sales, sales by product, stock valuation, takings by cashier, and cash cou
 drawer. **Run** produces the report; **Export** writes it to a CSV file, in Arabic or English,
 with the headings the locale expects.
 
+Only an **Owner** or a **Manager** can run and export reports. A **Cashier** can still record the
+drawer count on this screen: press **Run** once to load the names, choose yours, and press
+**Record the count**.
+
 ### Approvals
 
 Discounts over the limit and large stock adjustments wait here. **Approve** or **reject**, with
@@ -196,8 +202,8 @@ Who did what, and when. Filter by date, by the kind of record, or by the person.
 
 ## 5. The everyday routine
 
-**Opening.** Sign in. Take the cash in the drawer and record it: **Inventory → Cash in the
-drawer**.
+**Opening.** Sign in. Count the cash in the drawer and record it on the **Reports** screen, under
+**Cash in the drawer at the start of the day**.
 
 **During the day.** Sell. Record purchases as the goods arrive. If something is damaged or
 missing, adjust the stock and say why.

@@ -1,73 +1,65 @@
-# StoreFlow Desktop v1.0.2 — release notes
+# StoreFlow Desktop v1.0.3 — release notes
 
-**Release status: `published`.**
+**Release status: `unpublished`.**
 
 StoreFlow is an offline shop programme for keeping a catalogue, tracking stock and purchases, making sales and returns, reviewing reports, and taking backups. It can be used in Arabic or English.
 
-**Version 1.0.2.** This is a repair release. It fixes a fault that could stop a shop from opening at
-all, and a second fault behind it that could stop the programme from starting. Nothing about how
-the shop works day to day has changed.
+**Version 1.0.3.** This is a security release. It closes two ways of seeing the shop's figures
+without the right to see them. It also adds keyboard shortcuts at the till and keeps the sales
+register quick on a shop with a long history.
 
-**You do not need to hold off using v1.0.2.** If your shop opened normally on v1.0.1, this release
-changes nothing for you and you can keep using what you have. If your shop **refused to open**
-after an upgrade, this is the release that fixes it.
+**Every shop should install this release**, above all one where staff share the computer.
 
 ## What changed
 
-### A shop that is behind the migrations can be migrated again
+### Closing the sign-in window now closes the programme
 
-A shop's database is brought up to date by applying migrations, one after another. Some of those
-migrations change the shape of a table, and SQLite does that by making a new table, copying the
-rows, dropping the old one and renaming the new one.
+In earlier versions, closing the sign-in window with its **X** button or with Alt+F4 opened the
+programme with nobody signed in. The screens that change anything refused to work, but the dashboard
+showed the day's sales, the gross profit and the value of the stock to whoever was at the computer.
 
-**SQLite will not drop a table that a trigger still refers to**, and StoreFlow keeps guard
-triggers on the ledger's tables — the ones that refuse a negative stock balance or a change to a
-posted document. So a shop that had already run the programme could not be migrated at all: the
-migration stopped with *"no such table: main.SalesInvoices"*, the shop would not open, and the
-recovery wizard had nothing to offer but a way out.
+The programme now ends when the sign-in window is closed, and when the first-run setup is closed.
 
-The guards are now taken down before a migration runs and put back immediately afterwards, so a
-shop that is behind can be brought up to date again. The guards are back in place before the shop
-can do anything at all: they are re-applied on every start.
+### Reports are for those whose role allows them
 
-### The programme no longer asks a connection it cannot write to change the database file
+In earlier versions every account could run every report and export it, whatever its role.
 
-This one is worth describing, because it is the kind of fault that looks like anything but what it
-is.
+- **Owner** and **Manager** run and export reports, as before.
+- **Cashier** and **Inventory clerk** no longer can. The **Reports** screen still opens for them,
+  and pressing **Run** says that their role does not allow it. That message is in English, in the
+  Arabic interface too.
+- A cashier can still record the drawer count on that screen.
 
-Before migrating, the framework checks whether the database exists — and it opens that check
-**read-only**, so that the check does not bring a database into being as a side effect. StoreFlow
-applied its SQLite settings to every connection it opened, and one of those settings — putting the
-database into the write-ahead log — is a change **to the file**, not to the connection. On a
-connection that cannot write, that change fails, and the failure comes out of the open and stops
-the programme from starting.
+The **dashboard** is unchanged: every role sees it, including its gross profit and stock value.
 
-The settings that belong to the connection — foreign keys on, the busy timeout, the full
-synchronous journal — are still applied to every connection, read-only or not. The journal mode is
-a property of the database file, so it is now asked for in a way that tolerates a connection that
-cannot write, and the writable connections set it.
+### Keyboard shortcuts at the till
 
-### Two honest limits, unchanged
+| Key | What it does |
+|---|---|
+| **F2**, **F3**, **F4** | Take the payment as cash, card or other |
+| **F9** | Hold the cart |
+| **F12** | Confirm the sale |
 
-- **An interrupted migration still cannot heal itself.** SQLite's own table rebuild runs outside
-  the migration's transaction, so a programme that is killed half way through leaves work behind,
-  and the next start stops on the first piece it finds. The repair above removes the *trigger*
-  obstacle, so a shop with its guards in place can now be migrated — but a genuinely half-applied
-  migration still needs the copy the programme takes before every migration, which is kept under
-  `%APPDATA%\StoreFlow\data\restore-points`.
-- **The recovery wizard still has no way out.** When the shop's data cannot be read and no backup
-  is restored, the wizard offers only **Close**, and the programme then refuses to start. A way to
-  start again with a fresh shop, keeping the old folder aside, is a new screen and is not in this
-  release.
+**Clear cart** has no key, because it does not ask before it empties the cart.
 
-### Still open from before
+### The sales register shows the newest 500 documents
 
-- **Backup files (`.sfb`) are still not encrypted.** They hold the shop's data in the clear. The
-  full design has been written down and reviewed
-  (`docs/decisions/ADR-0005-archive-encryption.md`) but is deliberately **not** in this release: a
-  format change on the backup and restore path could leave a shop without a usable copy of its
-  data. Until it arrives, keep the backup files on a protected disk, control who can read them,
-  and use full-disk encryption (for example BitLocker) on the disk they are on.
+The register loaded every invoice and return the shop had ever made. It now shows the newest 500,
+and says so when there are older ones. Narrow the dates or search to see them. Nothing is deleted.
+
+## Still open
+
+- **The programme does not lock itself** when it is left alone, although the user guide of earlier
+  versions said that it did. Use **Sign out** before you leave the computer.
+- **There is no limit on wrong passwords**, and no way to change or reset a password from inside the
+  programme.
+- **Backup files (`.sfb`) are still not encrypted.** They hold the shop's data in the clear. Keep
+  them on a protected disk, control who can read them, and use full-disk encryption (for example
+  BitLocker) on the disk they are on.
+- **An interrupted migration still cannot heal itself.** It needs the copy the programme takes
+  before every migration, which is kept under `%APPDATA%\StoreFlow\data\restore-points`.
+- **The recovery wizard still has no way out** when the shop's data cannot be read and no backup is
+  restored: it offers only **Close**.
 - When a price override is not allowed, StoreFlow refuses the sale instead of asking a manager to
   approve it.
 - Stock counts are not blind: the person counting can see the recorded quantity, which can
@@ -77,15 +69,15 @@ cannot write, and the writable connections set it.
 
 ## Installing
 
-The installer is the `StoreFlow-1.0.2-x64.msi` file. On Windows, double-click it and follow the
+The installer is the `StoreFlow-1.0.3-x64.msi` file. On Windows, double-click it and follow the
 steps. It installs for the current user and does not need an administrator account. The default
 programme location is `%LOCALAPPDATA%\Programs\StoreFlow`.
 
-**Upgrading from v1.0.0 or v1.0.1:** run the new installer. It replaces the programme in place and
+**Upgrading from an earlier version:** run the new installer. It replaces the programme in place and
 leaves `%APPDATA%\StoreFlow` alone, so the shop's catalogue, ledger, accounts and backups carry
-over untouched. A shop that is already on v1.0.1 can also let the programme do it: open
-**Settings**, find **About this programme**, press **Check for updates**, and press **Install now**
-when it offers v1.0.2.
+over untouched. A shop on v1.0.1 or v1.0.2 can also let the programme do it: open **Settings**, find
+**About this programme**, press **Check for updates**, and press **Install now** when it offers
+v1.0.3.
 
 **If the installer refuses with "another version of this product is already installed":** that is
 Windows Installer saying it will not put the same version over itself. Remove the installed copy
