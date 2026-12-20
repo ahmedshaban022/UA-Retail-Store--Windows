@@ -143,7 +143,11 @@ public sealed class AppHost : IAsyncDisposable
     /// Shows the window the application should open with: the first-run wizard when the installation
     /// has no administrator yet, then the sign-in window, and finally the shell.
     /// </summary>
-    public async Task<Window> ShowStartupWindowAsync()
+    /// <returns>
+    /// The shell, or null when the sign-in window was closed without anybody signing in. There is
+    /// nothing to open in that case, and the application has to end.
+    /// </returns>
+    public async Task<Window?> ShowStartupWindowAsync()
     {
         if (!_databaseReady)
         {
@@ -175,6 +179,13 @@ public sealed class AppHost : IAsyncDisposable
         };
 
         login.ShowDialog();
+
+        // The window also closes on its title-bar button and on Alt+F4, so the session, not the
+        // closing of the window, says whether anybody signed in.
+        if (!_services.GetRequiredService<IUserSession>().IsAuthenticated)
+        {
+            return null;
+        }
 
         Shell = new MainWindow
         {

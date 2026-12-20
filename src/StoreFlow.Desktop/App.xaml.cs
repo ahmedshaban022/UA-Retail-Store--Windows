@@ -59,6 +59,14 @@ public partial class App : System.Windows.Application
                 ThemeEngine.DescribeFontResolution(_host.Theme, _host.Theme.Locale.Default));
 
             var window = await _host.ShowStartupWindowAsync();
+
+            if (window is null)
+            {
+                StartupDiagnostics.Write("Nobody signed in. Closing StoreFlow.");
+                Shutdown();
+                return;
+            }
+
             window.Show();
 
             _host.ShellReady();
